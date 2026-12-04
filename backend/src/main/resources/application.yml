@@ -1,0 +1,58 @@
+# ==============================================================================
+# PolicyPilot AI — Configuração principal (Spring Boot 4.2 + Spring AI 2.1)
+# Segredos SEMPRE via variáveis de ambiente (ver .env.example). Nunca commitar chaves.
+# ==============================================================================
+spring:
+  application:
+    name: policypilot-ai
+  threads:
+    virtual:
+      enabled: true
+  ai:
+    model:
+      # Seleção explícita dos provedores (o perfil "test" troca para "none").
+      chat: google-genai
+      embedding:
+        text: google-genai
+    google:
+      genai:
+        # Google AI Studio (API Key) — sem Vertex AI.
+        api-key: ${GEMINI_API_KEY}
+        vertex-ai: false
+        chat:
+          model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+          temperature: 0.2
+        embedding:
+          api-key: ${GEMINI_API_KEY}
+          vertex-ai: false
+          text:
+            model: ${GEMINI_EMBEDDING_MODEL:text-embedding-004}
+
+server:
+  port: ${BACKEND_PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: PolicyPilot AI
+    description: Enterprise Knowledge & Helpdesk Copilot
+
+logging:
+  level:
+    dev.policypilot: INFO
