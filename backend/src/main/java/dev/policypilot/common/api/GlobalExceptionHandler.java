@@ -13,6 +13,7 @@ import jakarta.validation.ConstraintViolationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -114,7 +115,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             String key = name != null ? name : "arg" + result.getMethodParameter().getParameterIndex();
             result.getResolvableErrors().stream()
                     .findFirst()
-                    .ifPresent(error -> errors.putIfAbsent(key, String.valueOf(error.getDefaultMessage())));
+                    .ifPresent(error -> errors.putIfAbsent(key, messageOf(error)));
         });
         return ResponseEntity.badRequest().headers(headers).body(validationProblem(pathOf(request), errors));
     }
@@ -204,7 +205,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return VALIDATION_DETAIL;
     }
 
-    private static String messageOf(ObjectError error) {
+    private static String messageOf(MessageSourceResolvable error) {
         return error.getDefaultMessage() != null ? error.getDefaultMessage() : "is invalid";
     }
 
