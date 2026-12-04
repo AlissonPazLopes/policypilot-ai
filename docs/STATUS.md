@@ -49,18 +49,19 @@
 - **O que foi entregue:**
   - Projeto Maven `backend/` (`dev.policypilot:policypilot-backend`) com Java 21, `spring-boot-starter-parent:4.2.0` e `spring-ai-bom:2.1.0`; starters `webmvc`, `validation`, `actuator`, `spring-ai-starter-model-google-genai` e `spring-ai-starter-model-google-genai-embedding`.
   - `application.yml` lendo `GEMINI_API_KEY` (sem default → *fail-fast* se ausente fora dos testes), modelos via `GEMINI_CHAT_MODEL`/`GEMINI_EMBEDDING_MODEL`, virtual threads habilitadas, Actuator expondo apenas `health,info` e `server.error` sem stack trace/mensagem.
-  - `application-test.yml` desabilitando os modelos reais (`spring.ai.model.chat=none`, `spring.ai.model.embedding.text=none`, image/audio `none`) + chave fictícia.
+  - `backend/src/test/resources/application-test.yml` (fora do JAR de produção) desabilitando os modelos reais (`spring.ai.model.chat=none`, `spring.ai.model.embedding.text=none`, image/audio `none`) + chave fictícia.
   - `GlobalExceptionHandler` (`@RestControllerAdvice` estendendo `ResponseEntityExceptionHandler`) produzindo **RFC 7807** com `type` (`https://policypilot.dev/errors/*`), `title`, `status`, `detail`, `instance`, `timestamp` e `errors` (validação). Exceções base: `ResourceNotFoundException` (404) e `BusinessConflictException` (409). Fallback 500 sem vazamento de detalhes internos.
   - `ClockConfig` (bean `Clock` UTC) para timestamps determinísticos.
   - Workflow `.github/workflows/ci.yml` (Temurin 21, cache Maven, `mvn -B -ntp test` em `pull_request` e `push` na `main`, upload de relatórios Surefire em falha).
 - **Migrations / Endpoints / Telas:** nenhuma migration; endpoints `GET /actuator/health` e `GET /actuator/info` (públicos por ora — segurança entra na #3).
-- **Testes executados:** `cd backend && mvn -B -ntp test` → **14 testes, 0 falhas, BUILD SUCCESS**, 100% offline (Surefire exclui `GEMINI_API_KEY` do ambiente; locale fixo `en_US`; Mockito carregado como `-javaagent`).
+- **Testes executados:** `cd backend && mvn -B -ntp clean test` → **14 testes, 0 falhas, BUILD SUCCESS**, 100% offline (Surefire exclui `GEMINI_API_KEY` do ambiente; locale fixo `en_US`; Mockito carregado como `-javaagent`).
   - `PolicyPilotApplicationTests` (5): contexto sobe só com stubs, `ChatClient` usa stub, embedding stub 768-d normalizado, `/actuator/health` = `UP`, rota inexistente → ProblemDetail 404.
   - `GlobalExceptionHandlerTest` (9): 400 validação (body/param/`ConstraintViolation`), 400 JSON malformado, 404, 409, 405 e 500.
 - **Observações para o próximo chat:**
   - Stubs offline reutilizáveis em `backend/src/test/java/dev/policypilot/support/OfflineAiTestConfiguration.java` (`@Import` nos testes de contexto). Embedding stub tem **768 dimensões** (compatível com `vector(768)`).
   - Spring AI 2.1 usa as propriedades **sem** `.options` (`spring.ai.google.genai.chat.model`, `spring.ai.google.genai.embedding.text.model`); as variantes `*.options.*` estão deprecadas.
   - Boot 4: `AutoConfigureMockMvc`/`WebMvcTest` ficam em `org.springframework.boot.webmvc.test.autoconfigure` (artefato `spring-boot-starter-webmvc-test`).
+  - `GlobalExceptionHandler.messageOf(MessageSourceResolvable)` unifica o fallback de mensagens de validação para `"is invalid"` (evitando `"null"` literal em erros de parâmetros de método).
   - **Entrega #3:** o handler genérico `@ExceptionHandler(Exception.class)` captura qualquer exceção do controller — ao adicionar Spring Security, incluir handlers explícitos para `AccessDeniedException` (403) e `AuthenticationException` (401) para não virarem 500.
   - ⚠️ Avaliar na Entrega #6 a disponibilidade do `text-embedding-004` na Gemini API (o Google vem migrando para `gemini-embedding-001`); a dimensão do `vector_store` precisa acompanhar o modelo escolhido.
 
