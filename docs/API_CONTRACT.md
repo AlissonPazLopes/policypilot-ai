@@ -20,6 +20,28 @@
 }
 ```
 
+### Catálogo de `type` de erro *(implementado na Entrega #1 — `GlobalExceptionHandler`)*
+
+Todas as respostas de erro incluem `type`, `title`, `status`, `detail`, `instance` (path da requisição) e `timestamp` (ISO-8601 UTC). O campo `errors` (mapa `campo → mensagem`) aparece apenas em erros de validação. Erros `5xx` **nunca** expõem mensagens internas ou stack traces.
+
+| HTTP | `type` | `title` | Origem |
+|---|---|---|---|
+| `400` | `https://policypilot.dev/errors/validation-error` | `Validation Failed` | Bean Validation (`@Valid` body, parâmetros, `ConstraintViolationException`) — inclui `errors` |
+| `400` | `https://policypilot.dev/errors/malformed-request` | `Malformed Request` | Body ausente ou JSON inválido |
+| `404` | `https://policypilot.dev/errors/resource-not-found` | `Resource Not Found` | Recurso de domínio inexistente (`ResourceNotFoundException`) |
+| `409` | `https://policypilot.dev/errors/conflict` | `Conflict` | Violação de regra de negócio/estado (`BusinessConflictException`, ex.: transição inválida de chamado) |
+| `500` | `https://policypilot.dev/errors/internal-error` | `Internal Server Error` | Erro inesperado (mensagem genérica) |
+| `4xx/5xx` | `https://policypilot.dev/errors/<status-slug>` | Padrão do Spring | Demais erros do framework (ex.: `not-found` para rota inexistente, `method-not-allowed`, `unsupported-media-type`) |
+
+> `401`/`403` serão adicionados na Entrega #3 (OAuth2 Resource Server).
+
+### Endpoints Operacionais *(Entrega #1)*
+
+| Método | Rota | Autenticação | Resposta |
+|---|---|---|---|
+| `GET` | `/actuator/health` | Pública | `200 OK` → `{"status":"UP", ...}` (sem detalhes de componentes) |
+| `GET` | `/actuator/info` | Pública *(revisar na #3)* | `200 OK` → metadados da aplicação |
+
 ---
 
 ## 1. Documentos & Base de Conhecimento (`/api/v1/documents`)
