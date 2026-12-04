@@ -1,0 +1,29 @@
+# ==============================================================================
+# Perfil "test" — execução 100% OFFLINE (CI-safe).
+# Desabilita a autoconfiguração dos modelos reais do Gemini; os testes fornecem
+# stubs determinísticos de ChatModel/EmbeddingModel (OfflineAiTestConfiguration).
+# ==============================================================================
+spring:
+  ai:
+    model:
+      chat: none
+      embedding:
+        text: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+    google:
+      genai:
+        # Valor fictício: garante que nenhum placeholder ${GEMINI_API_KEY} quebre o contexto.
+        api-key: offline-test-key-not-used
+        embedding:
+          api-key: offline-test-key-not-used
+
+server:
+  port: 0
+
+logging:
+  level:
+    root: WARN
+    dev.policypilot: INFO
