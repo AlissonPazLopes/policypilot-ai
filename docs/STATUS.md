@@ -6,19 +6,19 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #1 — `chore/backend-bootstrap-ci` (bootstrap do backend Spring Boot 4.2.0 + Spring AI 2.1.0 + CI GitHub Actions).
-- **Branch principal:** `main` (Entrega #1 aguardando PR/merge a partir de `chore/backend-bootstrap-ci`)
-- **Próxima entrega recomendada:** **#2 — `chore/docker-pgvector-keycloak`** *(Contexto: Backend/Infra)*
-- **Issue sugerida:** `#2 — chore(infra): add Docker Compose for pgvector and Keycloak with Flyway V1 schema`
+- **Última etapa concluída:** Entrega #2 — `chore/docker-pgvector-keycloak` (Docker Compose com `pgvector/pgvector:pg16` + Keycloak 26 com realm auto-importado + migration Flyway `V1__init_schema.sql` validada via Testcontainers).
+- **Branch principal:** `main` (Entrega #1 mergeada via PR #2; Entrega #2 aguardando PR/merge a partir de `chore/docker-pgvector-keycloak`)
+- **Próxima entrega recomendada:** **#3 — `feat/security-keycloak-oauth2`** *(Contexto: Backend)*
+- **Issue sugerida:** `#3 — feat(security): integrate Keycloak OAuth2 resource server and department JWT resolver`
 
 ---
 
-## 📋 Quadro de Entregas (1 / 18 concluídas)
+## 📋 Quadro de Entregas (2 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
-| 1 | Backend | `chore/backend-bootstrap-ci` | ✅ Concluída | `mvn test` 14/14 offline — PR pendente |
-| 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ⏳ Pendente | — |
+| 1 | Backend | `chore/backend-bootstrap-ci` | ✅ Concluída | Mergeada na `main` (`PR #2`) |
+| 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | `mvn test` 22/22 offline + Compose `healthy` — PR pendente |
 | 3 | Backend | `feat/security-keycloak-oauth2` | ⏳ Pendente | — |
 | 4 | Backend | `feat/openapi-swagger-oauth2` | ⏳ Pendente | — |
 | 5 | Backend | `feat/document-catalog-persistence` | ⏳ Pendente | — |
@@ -64,6 +64,24 @@
   - `GlobalExceptionHandler.messageOf(MessageSourceResolvable)` unifica o fallback de mensagens de validação para `"is invalid"` (evitando `"null"` literal em erros de parâmetros de método).
   - **Entrega #3:** o handler genérico `@ExceptionHandler(Exception.class)` captura qualquer exceção do controller — ao adicionar Spring Security, incluir handlers explícitos para `AccessDeniedException` (403) e `AuthenticationException` (401) para não virarem 500.
   - ⚠️ Avaliar na Entrega #6 a disponibilidade do `text-embedding-004` na Gemini API (o Google vem migrando para `gemini-embedding-001`); a dimensão do `vector_store` precisa acompanhar o modelo escolhido.
+
+### Entrega #2 — `chore/docker-pgvector-keycloak` (`2026-12-05`)
+- **Issue / PR:** Issue da Entrega #2 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - `infra/docker-compose.yml` orquestrando `postgres` (`pgvector/pgvector:pg16`, porta `5432`) e `keycloak` (`quay.io/keycloak/keycloak:26.8`, porta `8180`, `start-dev --import-realm`, persistido no schema isolado `keycloak` do PostgreSQL e healthcheck nativo `/health/ready` na porta `9000` sem depender de `curl`).
+  - `infra/postgres/init/01-init-extensions.sql` habilitando `vector` e criando o schema `keycloak` separado de `public`.
+  - `infra/keycloak/policypilot-realm.json` provisionando o realm `policypilot` (`issuer`: `http://localhost:8180/realms/policypilot`), clients `policypilot-web` (SPA pública PKCE + Direct Access Grants para coleção HTTP) e `policypilot-api` (confidencial, secret dev `policypilot-api-dev-secret`), roles `ROLE_ADMIN`, `ROLE_DEPT_RH`, `ROLE_DEPT_TI`, `ROLE_DEPT_FINANCEIRO` e os 4 usuários demo (senha dev `policypilot123`): `admin@policypilot.local`, `ana.rh@policypilot.local`, `bruno.ti@policypilot.local` e `carla.fin@policypilot.local`.
+  - Integração de `spring-boot-starter-flyway`, `flyway-database-postgresql` e `postgresql` no `backend/pom.xml` + configuração de `spring.datasource` e `spring.flyway` em `application.yml`.
+  - `PostgresTestcontainersConfiguration` (`@ServiceConnection` com `pgvector/pgvector:pg16` em Testcontainers `2.0.5`) e suíte `FlywaySchemaMigrationIntegrationTest`.
+- **Migrations / Endpoints / Telas:**
+  - Migration `V1__init_schema.sql`: extensão `vector`, sequence `support_ticket_protocol_seq` (iniciando em `1001`) e tabelas `knowledge_documents`, `support_tickets`, `ticket_comments` (`ON DELETE CASCADE`) e `ai_audit_logs` (incluindo `user_id` e `user_email`, e arrays `JSONB` para `departments_queried` e `tools_executed`). Sem novos endpoints REST nesta entrega.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **22 testes, 0 falhas, BUILD SUCCESS** (100% offline quanto a LLM, exercitando `pgvector/pgvector:pg16` via Testcontainers).
+  - `docker compose -f infra/docker-compose.yml up -d --wait` → `policypilot-postgres` (`healthy`, `vector 0.8.7`) e `policypilot-keycloak` (`healthy`), discovery OIDC e emissão de JWT validados para os 4 usuários demo.
+- **Observações para o próximo chat:**
+  - Reutilizar `dev.policypilot.support.PostgresTestcontainersConfiguration` (`@Import`) em todo teste `@SpringBootTest` ou `@JdbcTest`/`@DataJpaTest` que suba `DataSource`/Flyway.
+  - Em Boot 4.2 + Testcontainers 2.0.5: `@JdbcTest` fica em `org.springframework.boot.jdbc.test.autoconfigure.JdbcTest`, e o container Postgres não-deprecado é `org.testcontainers.postgresql.PostgreSQLContainer`.
+  - Na **Entrega #3 (`feat/security-keycloak-oauth2`)**: configurar `spring.security.oauth2.resourceserver.jwt.issuer-uri=${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/policypilot}` (em `application-test.yml`, evitar chamada de rede OIDC discovery no startup usando `jwk-set-uri` local/mockado ou `JwtDecoder` `@Bean` de teste), mapear `realm_access.roles` e garantir tratamento explícito `401`/`403` em `ProblemDetail` RFC 7807.
 
 ---
 

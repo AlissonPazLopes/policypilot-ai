@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import dev.policypilot.support.OfflineAiTestConfiguration;
 import dev.policypilot.support.OfflineAiTestConfiguration.StubChatModel;
 import dev.policypilot.support.OfflineAiTestConfiguration.StubEmbeddingModel;
+import dev.policypilot.support.PostgresTestcontainersConfiguration;
 
 /**
  * Teste de contexto completo executado 100% offline (sem {@code GEMINI_API_KEY}).
@@ -29,7 +30,7 @@ import dev.policypilot.support.OfflineAiTestConfiguration.StubEmbeddingModel;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(OfflineAiTestConfiguration.class)
+@Import({ OfflineAiTestConfiguration.class, PostgresTestcontainersConfiguration.class })
 class PolicyPilotApplicationTests {
 
     @Autowired
