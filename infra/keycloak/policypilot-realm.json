@@ -1,0 +1,153 @@
+{
+  "id": "policypilot",
+  "realm": "policypilot",
+  "displayName": "PolicyPilot AI",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "ROLE_ADMIN",
+        "description": "Full administrative access across all departments, documents, tickets, and AI audit logs"
+      },
+      {
+        "name": "ROLE_DEPT_RH",
+        "description": "Human Resources department access (RH + GERAL)"
+      },
+      {
+        "name": "ROLE_DEPT_TI",
+        "description": "Information Technology department access (TI + GERAL)"
+      },
+      {
+        "name": "ROLE_DEPT_FINANCEIRO",
+        "description": "Finance department access (FINANCEIRO + GERAL)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "policypilot-web",
+      "name": "PolicyPilot Web Console (SPA + PKCE)",
+      "description": "Public OIDC client for React SPA (PKCE), Swagger UI and local HTTP testing",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "http://localhost:5173",
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:8080/*"
+      }
+    },
+    {
+      "clientId": "policypilot-api",
+      "name": "PolicyPilot Backend Resource Server",
+      "description": "Confidential client representing the Spring Boot OAuth2 Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "policypilot-api-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@policypilot.local",
+      "firstName": "Admin",
+      "lastName": "PolicyPilot",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "policypilot123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ROLE_ADMIN"
+      ]
+    },
+    {
+      "username": "ana.rh",
+      "email": "ana.rh@policypilot.local",
+      "firstName": "Ana",
+      "lastName": "Silva",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "policypilot123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ROLE_DEPT_RH"
+      ]
+    },
+    {
+      "username": "bruno.ti",
+      "email": "bruno.ti@policypilot.local",
+      "firstName": "Bruno",
+      "lastName": "Costa",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "policypilot123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ROLE_DEPT_TI"
+      ]
+    },
+    {
+      "username": "carla.fin",
+      "email": "carla.fin@policypilot.local",
+      "firstName": "Carla",
+      "lastName": "Mendes",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "policypilot123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ROLE_DEPT_FINANCEIRO"
+      ]
+    }
+  ]
+}
