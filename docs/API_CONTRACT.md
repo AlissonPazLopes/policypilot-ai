@@ -35,13 +35,17 @@ Todas as respostas de erro incluem `type`, `title`, `status`, `detail`, `instanc
 | `500` | `https://policypilot.dev/errors/internal-error` | `Internal Server Error` | Erro inesperado (mensagem genérica) |
 | `4xx/5xx` | `https://policypilot.dev/errors/<status-slug>` | Padrão do Spring | Demais erros do framework (ex.: `not-found` para rota inexistente, `method-not-allowed`, `unsupported-media-type`) |
 
-### Endpoints Operacionais & Identidade *(Entregas #1 e #3)*
+### Endpoints Operacionais & Identidade *(Entregas #1, #3 e #4)*
 
 | Método | Rota | Autenticação | Resposta |
 |---|---|---|---|
 | `GET` | `/actuator/health` | Pública | `200 OK` → `{"status":"UP", ...}` (liveness/readiness probes habilitados; sem detalhes internos) |
 | `GET` | `/actuator/info` | `Bearer JWT` | `200 OK` → metadados da aplicação |
+| `GET` | `/v3/api-docs` | Pública | `200 OK` → especificação OpenAPI 3 (`BearerAuth` + `KeycloakOAuth2` PKCE) |
+| `GET` | `/swagger-ui.html` | Pública | `302 Found` → redireciona para `/swagger-ui/index.html` (`200 OK`) |
 | `GET` | `/api/v1/auth/me` | `Bearer JWT` | `200 OK` → identidade resolvida do JWT e departamentos permitidos |
+
+> **CORS (Entrega #4):** origens configuradas via `app.cors.allowed-origins` (`http://localhost:5173` por padrão, `allowCredentials = true`, métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS` e headers expostos `Location`, `WWW-Authenticate`). Origens não autorizadas são rejeitadas (`403 Forbidden`).
 
 #### `GET /api/v1/auth/me`
 Retorna a identidade autenticada extraída do token OIDC e os departamentos autorizados (`GERAL` + departamentos derivados das roles; todos os departamentos para `ROLE_ADMIN`).
