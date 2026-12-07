@@ -6,20 +6,20 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #2 — `chore/docker-pgvector-keycloak` (Docker Compose com `pgvector/pgvector:pg16` + Keycloak 26 com realm auto-importado + migration Flyway `V1__init_schema.sql` validada via Testcontainers).
-- **Branch principal:** `main` (Entrega #1 mergeada via PR #2; Entrega #2 aguardando PR/merge a partir de `chore/docker-pgvector-keycloak`)
-- **Próxima entrega recomendada:** **#3 — `feat/security-keycloak-oauth2`** *(Contexto: Backend)*
-- **Issue sugerida:** `#3 — feat(security): integrate Keycloak OAuth2 resource server and department JWT resolver`
+- **Última etapa concluída:** Entrega #3 — `feat/security-keycloak-oauth2` (OAuth2 Resource Server com Keycloak JWT, `JwtAuthConverter`, `CurrentUser`/`CurrentUserService`, RBAC em `/api/v1/audit/**` e erros `401`/`403` em RFC 7807).
+- **Branch principal:** `main` (Entregas #1 e #2 mergeadas via PRs #2 e #4; Entrega #3 aguardando PR/merge a partir de `feat/security-keycloak-oauth2`)
+- **Próxima entrega recomendada:** **#4 — `feat/openapi-swagger-oauth2`** *(Contexto: Backend)*
+- **Issue sugerida:** `#4 — feat(api): configure SpringDoc OpenAPI with OAuth2 security scheme, CORS and HTTP requests`
 
 ---
 
-## 📋 Quadro de Entregas (2 / 18 concluídas)
+## 📋 Quadro de Entregas (3 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
 | 1 | Backend | `chore/backend-bootstrap-ci` | ✅ Concluída | Mergeada na `main` (`PR #2`) |
-| 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | `mvn test` 22/22 offline + Compose `healthy` — PR pendente |
-| 3 | Backend | `feat/security-keycloak-oauth2` | ⏳ Pendente | — |
+| 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | Mergeada na `main` (`PR #4`) |
+| 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | `mvn test` 37/37 offline — PR pendente |
 | 4 | Backend | `feat/openapi-swagger-oauth2` | ⏳ Pendente | — |
 | 5 | Backend | `feat/document-catalog-persistence` | ⏳ Pendente | — |
 | 6 | Backend | `feat/document-ingestion-pgvector` | ⏳ Pendente | — |
@@ -82,6 +82,24 @@
   - Reutilizar `dev.policypilot.support.PostgresTestcontainersConfiguration` (`@Import`) em todo teste `@SpringBootTest` ou `@JdbcTest`/`@DataJpaTest` que suba `DataSource`/Flyway.
   - Em Boot 4.2 + Testcontainers 2.0.5: `@JdbcTest` fica em `org.springframework.boot.jdbc.test.autoconfigure.JdbcTest`, e o container Postgres não-deprecado é `org.testcontainers.postgresql.PostgreSQLContainer`.
   - Na **Entrega #3 (`feat/security-keycloak-oauth2`)**: configurar `spring.security.oauth2.resourceserver.jwt.issuer-uri=${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/policypilot}` (em `application-test.yml`, evitar chamada de rede OIDC discovery no startup usando `jwk-set-uri` local/mockado ou `JwtDecoder` `@Bean` de teste), mapear `realm_access.roles` e garantir tratamento explícito `401`/`403` em `ProblemDetail` RFC 7807.
+
+### Entrega #3 — `feat/security-keycloak-oauth2` (`2026-12-06`)
+- **Issue / PR:** Issue da Entrega #3 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - `spring-boot-starter-oauth2-resource-server` (e `spring-boot-starter-security-oauth2-resource-server-test` em `test`) configurados em `pom.xml`, `application.yml` (`issuer-uri` + `jwk-set-uri` preguiçoso, pronto para rede Docker e localhost) e `application-test.yml` (100% offline).
+  - `SecurityConfig` stateless protegendo `/api/v1/**` (`authenticated()`), restringindo `/api/v1/audit/**` a `ROLE_ADMIN`, liberando `/actuator/health/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` e preflight `OPTIONS /**`, e delegando `AuthenticationEntryPoint`/`AccessDeniedHandler` ao `HandlerExceptionResolver`.
+  - `JwtAuthConverter` mapeando scopes OAuth2 + `realm_access.roles` do Keycloak para `GrantedAuthority`.
+  - `CurrentUser` (`record` imutável com `allowedDepartments()`, `canAccessDepartment()` e `requireDepartmentAccess()`), `CurrentUserService`, `SecurityRoles` e `DepartmentAccessDeniedException`.
+  - `GlobalExceptionHandler` e `ProblemTypes` estendidos para `401 Unauthorized` (`WWW-Authenticate: Bearer`) e `403 Forbidden` em RFC 7807 (`ProblemDetail`).
+  - `AuthController` + `UserProfileResponse` expondo `GET /api/v1/auth/me`, além da fábrica de testes `TestJwtFactory` (`adminJwt()`, `rhJwt()`, `tiJwt()`, `finJwt()`).
+- **Migrations / Endpoints / Telas:**
+  - Nenhuma migration; novo endpoint autenticado `GET /api/v1/auth/me` (documentado em `docs/API_CONTRACT.md`, junto ao catálogo `401`/`403` e exigência de `Bearer JWT` em `/actuator/info`).
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **37 testes, 0 falhas, BUILD SUCCESS** (100% offline).
+  - Cobertura adicionada: `JwtAuthConverterAndCurrentUserTest` (6 testes unitários) e `SecurityWebMvcTest` (8 testes `@WebMvcTest` + `MockMvc` com `SecurityMockMvcRequestPostProcessors.jwt()` cobrindo `401`, `403` e `200` por role e departamento), além de `PolicyPilotApplicationTests` atualizado para `401` anônimo + `404` autenticado.
+- **Observações para o próximo chat:**
+  - Reutilizar `dev.policypilot.support.TestJwtFactory` nos testes `MockMvc` das próximas entregas (#5, #7, #8, #9, #10, #12).
+  - Na **Entrega #4 (`feat/openapi-swagger-oauth2`)**: `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` e `OPTIONS /**` já estão liberados em `SecurityConfig` — basta integrar `Customizer.withDefaults()` para `.cors(...)` em `SecurityConfig` junto ao `CorsConfigurationSource` (`http://localhost:5173`), configurar `springdoc-openapi-starter-webmvc-ui:3.2.1` e usar `GET /api/v1/auth/me` + `/actuator/health` em `backend/requests/policypilot.http`.
 
 ---
 
