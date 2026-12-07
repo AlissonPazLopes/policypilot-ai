@@ -11,6 +11,8 @@ public final class ProblemTypes {
 
     public static final URI VALIDATION_ERROR = URI.create(BASE_URI + "validation-error");
     public static final URI MALFORMED_REQUEST = URI.create(BASE_URI + "malformed-request");
+    public static final URI UNAUTHORIZED = URI.create(BASE_URI + "unauthorized");
+    public static final URI FORBIDDEN = URI.create(BASE_URI + "forbidden");
     public static final URI RESOURCE_NOT_FOUND = URI.create(BASE_URI + "resource-not-found");
     public static final URI CONFLICT = URI.create(BASE_URI + "conflict");
     public static final URI INTERNAL_ERROR = URI.create(BASE_URI + "internal-error");

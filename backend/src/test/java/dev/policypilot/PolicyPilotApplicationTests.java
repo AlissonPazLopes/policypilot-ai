@@ -23,6 +23,7 @@ import dev.policypilot.support.OfflineAiTestConfiguration;
 import dev.policypilot.support.OfflineAiTestConfiguration.StubChatModel;
 import dev.policypilot.support.OfflineAiTestConfiguration.StubEmbeddingModel;
 import dev.policypilot.support.PostgresTestcontainersConfiguration;
+import dev.policypilot.support.TestJwtFactory;
 
 /**
  * Teste de contexto completo executado 100% offline (sem {@code GEMINI_API_KEY}).
@@ -79,8 +80,21 @@ class PolicyPilotApplicationTests {
     }
 
     @Test
-    void unknownRouteReturnsProblemDetail() throws Exception {
+    void unauthenticatedApiRouteReturns401ProblemDetail() throws Exception {
         mockMvc.perform(get("/api/v1/does-not-exist").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.type").value("https://policypilot.dev/errors/unauthorized"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/does-not-exist"))
+                .andExpect(jsonPath("$.timestamp").isString());
+    }
+
+    @Test
+    void unknownAuthenticatedRouteReturns404ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/does-not-exist")
+                        .with(TestJwtFactory.rhJwt())
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))

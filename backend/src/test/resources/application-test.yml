@@ -4,6 +4,12 @@
 # stubs determinísticos de ChatModel/EmbeddingModel (OfflineAiTestConfiguration).
 # ==============================================================================
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://auth.policypilot.test/realms/policypilot
+          jwk-set-uri: https://auth.policypilot.test/realms/policypilot/protocol/openid-connect/certs
   ai:
     model:
       chat: none

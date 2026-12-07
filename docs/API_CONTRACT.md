@@ -28,19 +28,38 @@ Todas as respostas de erro incluem `type`, `title`, `status`, `detail`, `instanc
 |---|---|---|---|
 | `400` | `https://policypilot.dev/errors/validation-error` | `Validation Failed` | Bean Validation (`@Valid` body, parâmetros, `ConstraintViolationException`) — inclui `errors` |
 | `400` | `https://policypilot.dev/errors/malformed-request` | `Malformed Request` | Body ausente ou JSON inválido |
+| `401` | `https://policypilot.dev/errors/unauthorized` | `Unauthorized` | Token ausente (`WWW-Authenticate: Bearer`) ou inválido/expirado (`WWW-Authenticate: Bearer error="invalid_token"`) |
+| `403` | `https://policypilot.dev/errors/forbidden` | `Forbidden` | Role insuficiente (ex.: não-admin em `/api/v1/audit/**`) ou acesso cross-department bloqueado (`DepartmentAccessDeniedException`) |
 | `404` | `https://policypilot.dev/errors/resource-not-found` | `Resource Not Found` | Recurso de domínio inexistente (`ResourceNotFoundException`) |
 | `409` | `https://policypilot.dev/errors/conflict` | `Conflict` | Violação de regra de negócio/estado (`BusinessConflictException`, ex.: transição inválida de chamado) |
 | `500` | `https://policypilot.dev/errors/internal-error` | `Internal Server Error` | Erro inesperado (mensagem genérica) |
 | `4xx/5xx` | `https://policypilot.dev/errors/<status-slug>` | Padrão do Spring | Demais erros do framework (ex.: `not-found` para rota inexistente, `method-not-allowed`, `unsupported-media-type`) |
 
-> `401`/`403` serão adicionados na Entrega #3 (OAuth2 Resource Server).
-
-### Endpoints Operacionais *(Entrega #1)*
+### Endpoints Operacionais & Identidade *(Entregas #1 e #3)*
 
 | Método | Rota | Autenticação | Resposta |
 |---|---|---|---|
-| `GET` | `/actuator/health` | Pública | `200 OK` → `{"status":"UP", ...}` (sem detalhes de componentes) |
-| `GET` | `/actuator/info` | Pública *(revisar na #3)* | `200 OK` → metadados da aplicação |
+| `GET` | `/actuator/health` | Pública | `200 OK` → `{"status":"UP", ...}` (liveness/readiness probes habilitados; sem detalhes internos) |
+| `GET` | `/actuator/info` | `Bearer JWT` | `200 OK` → metadados da aplicação |
+| `GET` | `/api/v1/auth/me` | `Bearer JWT` | `200 OK` → identidade resolvida do JWT e departamentos permitidos |
+
+#### `GET /api/v1/auth/me`
+Retorna a identidade autenticada extraída do token OIDC e os departamentos autorizados (`GERAL` + departamentos derivados das roles; todos os departamentos para `ROLE_ADMIN`).
+
+```json
+{
+  "userId": "e404b1d8-34e1-4aae-9709-09ec997437ca",
+  "email": "ana.rh@policypilot.local",
+  "isAdmin": false,
+  "roles": [
+    "ROLE_DEPT_RH"
+  ],
+  "allowedDepartments": [
+    "GERAL",
+    "RH"
+  ]
+}
+```
 
 ---
 
