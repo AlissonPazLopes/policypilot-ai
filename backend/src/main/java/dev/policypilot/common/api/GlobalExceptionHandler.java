@@ -20,6 +20,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -29,6 +32,8 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import dev.policypilot.security.DepartmentAccessDeniedException;
 
 /**
  * Tratamento global de erros padronizado em <b>RFC 7807</b> ({@link ProblemDetail}).
@@ -67,6 +72,31 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleBusinessConflict(BusinessConflictException ex, HttpServletRequest request) {
         return problem(request.getRequestURI(), HttpStatus.CONFLICT, ProblemTypes.CONFLICT,
                 "Conflict", ex.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        boolean invalidToken = ex instanceof InvalidBearerTokenException;
+        String detail = invalidToken
+                ? "Invalid or expired Bearer token"
+                : "Full authentication is required to access this resource";
+        String wwwAuthenticate = invalidToken
+                ? "Bearer error=\"invalid_token\""
+                : "Bearer";
+        ProblemDetail body = problem(request.getRequestURI(), HttpStatus.UNAUTHORIZED, ProblemTypes.UNAUTHORIZED,
+                "Unauthorized", detail);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, wwwAuthenticate)
+                .body(body);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        String detail = ex instanceof DepartmentAccessDeniedException
+                ? ex.getMessage()
+                : "You do not have permission to access this resource";
+        return problem(request.getRequestURI(), HttpStatus.FORBIDDEN, ProblemTypes.FORBIDDEN,
+                "Forbidden", detail);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
