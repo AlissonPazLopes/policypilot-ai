@@ -1,0 +1,81 @@
+# ==============================================================================
+# PolicyPilot AI — Coleção HTTP (IntelliJ HTTP Client / VS Code REST Client)
+# Requer infraestrutura local ativa (`docker compose -f infra/docker-compose.yml up -d`)
+# ==============================================================================
+
+@baseUrl = http://localhost:8080
+@keycloakUrl = http://localhost:8180
+@realm = policypilot
+@clientId = policypilot-web
+@password = policypilot123
+
+### 1. Health Check (Público)
+GET {{baseUrl}}/actuator/health
+Accept: application/json
+
+### 2. Especificação OpenAPI 3 (Pública)
+GET {{baseUrl}}/v3/api-docs
+Accept: application/json
+
+### 3. Swagger UI (Redireciona para /swagger-ui/index.html)
+GET {{baseUrl}}/swagger-ui.html
+Accept: text/html
+
+### 4. Login Keycloak — Admin (ROLE_ADMIN: todos os departamentos + /api/v1/audit/**)
+POST {{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=admin@policypilot.local&password={{password}}&scope=openid%20email%20profile
+
+> {%
+  client.global.set("access_token", response.body.access_token);
+%}
+
+### 5. Login Keycloak — Ana RH (ROLE_DEPT_RH: GERAL + RH)
+POST {{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=ana.rh@policypilot.local&password={{password}}&scope=openid%20email%20profile
+
+> {%
+  client.global.set("access_token", response.body.access_token);
+%}
+
+### 6. Login Keycloak — Bruno TI (ROLE_DEPT_TI: GERAL + TI)
+POST {{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=bruno.ti@policypilot.local&password={{password}}&scope=openid%20email%20profile
+
+> {%
+  client.global.set("access_token", response.body.access_token);
+%}
+
+### 7. Login Keycloak — Carla Financeiro (ROLE_DEPT_FINANCEIRO: GERAL + FINANCEIRO)
+POST {{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&username=carla.fin@policypilot.local&password={{password}}&scope=openid%20email%20profile
+
+> {%
+  client.global.set("access_token", response.body.access_token);
+%}
+
+### 8. Perfil e Departamentos Autorizados (Autenticado)
+GET {{baseUrl}}/api/v1/auth/me
+Authorization: Bearer {{access_token}}
+Accept: application/json
+
+### 9. Actuator Info (Autenticado)
+GET {{baseUrl}}/actuator/info
+Authorization: Bearer {{access_token}}
+Accept: application/json
+
+### 10. Sem Token -> Esperado 401 Unauthorized (RFC 7807 ProblemDetail)
+GET {{baseUrl}}/api/v1/auth/me
+Accept: application/json
+
+### 11. Auditoria IA sem ROLE_ADMIN -> Esperado 403 Forbidden (use login de RH/TI/FIN acima)
+GET {{baseUrl}}/api/v1/audit/ai-usage
+Authorization: Bearer {{access_token}}
+Accept: application/json
