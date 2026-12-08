@@ -6,21 +6,21 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #3 — `feat/security-keycloak-oauth2` (OAuth2 Resource Server com Keycloak JWT, `JwtAuthConverter`, `CurrentUser`/`CurrentUserService`, RBAC em `/api/v1/audit/**` e erros `401`/`403` em RFC 7807).
-- **Branch principal:** `main` (Entregas #1 e #2 mergeadas via PRs #2 e #4; Entrega #3 aguardando PR/merge a partir de `feat/security-keycloak-oauth2`)
-- **Próxima entrega recomendada:** **#4 — `feat/openapi-swagger-oauth2`** *(Contexto: Backend)*
-- **Issue sugerida:** `#4 — feat(api): configure SpringDoc OpenAPI with OAuth2 security scheme, CORS and HTTP requests`
+- **Última etapa concluída:** Entrega #4 — `feat/openapi-swagger-oauth2` (SpringDoc OpenAPI `3.2.1` com `BearerAuth` + `KeycloakOAuth2` PKCE, CORS para `http://localhost:5173` e coleção HTTP `backend/requests/policypilot.http`).
+- **Branch principal:** `main` (Entregas #1, #2 e #3 mergeadas via PRs #2, #4 e #6; Entrega #4 aguardando PR/merge a partir de `feat/openapi-swagger-oauth2`)
+- **Próxima entrega recomendada:** **#5 — `feat/document-catalog-persistence`** *(Contexto: Backend)*
+- **Issue sugerida:** `#5 — feat(documents): implement KnowledgeDocument catalog and SHA-256 idempotent deduplication`
 
 ---
 
-## 📋 Quadro de Entregas (3 / 18 concluídas)
+## 📋 Quadro de Entregas (4 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
 | 1 | Backend | `chore/backend-bootstrap-ci` | ✅ Concluída | Mergeada na `main` (`PR #2`) |
 | 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | Mergeada na `main` (`PR #4`) |
-| 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | `mvn test` 37/37 offline — PR pendente |
-| 4 | Backend | `feat/openapi-swagger-oauth2` | ⏳ Pendente | — |
+| 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #6`) |
+| 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | `mvn test` 43/43 offline — PR pendente |
 | 5 | Backend | `feat/document-catalog-persistence` | ⏳ Pendente | — |
 | 6 | Backend | `feat/document-ingestion-pgvector` | ⏳ Pendente | — |
 | 7 | Backend | `feat/rag-chat-citations` | ⏳ Pendente | — |
@@ -100,6 +100,22 @@
 - **Observações para o próximo chat:**
   - Reutilizar `dev.policypilot.support.TestJwtFactory` nos testes `MockMvc` das próximas entregas (#5, #7, #8, #9, #10, #12).
   - Na **Entrega #4 (`feat/openapi-swagger-oauth2`)**: `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` e `OPTIONS /**` já estão liberados em `SecurityConfig` — basta integrar `Customizer.withDefaults()` para `.cors(...)` em `SecurityConfig` junto ao `CorsConfigurationSource` (`http://localhost:5173`), configurar `springdoc-openapi-starter-webmvc-ui:3.2.1` e usar `GET /api/v1/auth/me` + `/actuator/health` em `backend/requests/policypilot.http`.
+
+### Entrega #4 — `feat/openapi-swagger-oauth2` (`2026-12-07`)
+- **Issue / PR:** Issue da Entrega #4 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - Dependência `springdoc-openapi-starter-webmvc-ui:3.2.1` adicionada ao `backend/pom.xml`.
+  - `OpenApiConfig` registrando metadados da API (`PolicyPilot AI API`, `v1`) e os esquemas de segurança `BearerAuth` (`http` / `bearer` / `JWT`) e `KeycloakOAuth2` (`oauth2` `authorizationCode` apontando para `${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/{auth,token}` com scopes `openid`, `profile`, `email`).
+  - `CorsConfig` expondo `CorsConfigurationSource` configurável via `app.cors.allowed-origins` (`http://localhost:5173` por padrão, `allowCredentials = true`, métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS` e headers expostos `Location`, `WWW-Authenticate`), integrado ao `SecurityConfig` via `.cors(Customizer.withDefaults())`.
+  - `AuthController` enriquecido com anotações OpenAPI (`@Tag`, `@Operation`, `@ApiResponses`) e `application.yml` configurado para `/v3/api-docs`, `/swagger-ui.html` e Swagger UI OAuth2 PKCE (`client-id: policypilot-web`).
+  - Coleção HTTP `backend/requests/policypilot.http` com chamadas públicas, login Keycloak para os 4 usuários demo e chamadas autenticadas/erros (`401`/`403`).
+- **Migrations / Endpoints / Telas:**
+  - Nenhuma migration; documentados `/v3/api-docs`, `/swagger-ui.html` e política de CORS em `docs/API_CONTRACT.md`.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **43 testes, 0 falhas, BUILD SUCCESS**, 100% offline.
+  - Cobertura adicionada em `OpenApiAndCorsIntegrationTest` (6 testes `@SpringBootTest` + `MockMvc`): `/v3/api-docs` público com metadados + `BearerAuth` + `KeycloakOAuth2`, redirect `/swagger-ui.html` → `/swagger-ui/index.html` (`200 OK`), `/v3/api-docs/swagger-config`, preflight `OPTIONS` + `GET` com `Origin: http://localhost:5173` e bloqueio `403` para origem não autorizada.
+- **Observações para o próximo chat:**
+  - Na **Entrega #5 (`feat/document-catalog-persistence`)**: adicionar `spring-boot-starter-data-jpa` (e `spring-boot-starter-data-jpa-test` se necessário) alinhado ao schema existente em `V1__init_schema.sql` (`knowledge_documents` já criada na Entrega #2), anotar o novo `DocumentController` com OpenAPI (`@Tag`, `@Operation`, `@ApiResponses`) e lembrar que `GET /api/v1/documents`, `POST /api/v1/documents`, `GET /api/v1/documents/{id}` e `DELETE /api/v1/documents/{id}` devem respeitar `CurrentUserService` (isolamento por departamento) e deduplicação idempotente por `SHA-256`.
 
 ---
 

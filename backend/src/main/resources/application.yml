@@ -68,6 +68,21 @@ info:
     name: PolicyPilot AI
     description: Enterprise Knowledge & Helpdesk Copilot
 
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    oauth:
+      client-id: policypilot-web
+      use-pkce-with-authorization-code-grant: true
+
 logging:
   level:
     dev.policypilot: INFO
