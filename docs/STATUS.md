@@ -6,22 +6,22 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #4 — `feat/openapi-swagger-oauth2` (SpringDoc OpenAPI `3.2.1` com `BearerAuth` + `KeycloakOAuth2` PKCE, CORS para `http://localhost:5173` e coleção HTTP `backend/requests/policypilot.http`).
-- **Branch principal:** `main` (Entregas #1, #2 e #3 mergeadas via PRs #2, #4 e #6; Entrega #4 aguardando PR/merge a partir de `feat/openapi-swagger-oauth2`)
-- **Próxima entrega recomendada:** **#5 — `feat/document-catalog-persistence`** *(Contexto: Backend)*
-- **Issue sugerida:** `#5 — feat(documents): implement KnowledgeDocument catalog and SHA-256 idempotent deduplication`
+- **Última etapa concluída:** Entrega #5 — `feat/document-catalog-persistence` (entidade `KnowledgeDocument`, `DocumentRepository`, `DocumentService`, endpoints `/api/v1/documents`, validação `.pdf`/`.md`/10MB, isolamento por departamento e deduplicação idempotente `SHA-256`).
+- **Branch principal:** `main` (Entregas #1 a #4 mergeadas via PRs #2, #4, #6 e #8; Entrega #5 aguardando PR/merge a partir de `feat/document-catalog-persistence`)
+- **Próxima entrega recomendada:** **#6 — `feat/document-ingestion-pgvector`** *(Contexto: Backend)*
+- **Issue sugerida:** `#6 — feat(rag): parse PDF/Markdown documents, chunk text and store Gemini embeddings in pgvector`
 
 ---
 
-## 📋 Quadro de Entregas (4 / 18 concluídas)
+## 📋 Quadro de Entregas (5 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
 | 1 | Backend | `chore/backend-bootstrap-ci` | ✅ Concluída | Mergeada na `main` (`PR #2`) |
 | 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | Mergeada na `main` (`PR #4`) |
 | 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #6`) |
-| 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | `mvn test` 43/43 offline — PR pendente |
-| 5 | Backend | `feat/document-catalog-persistence` | ⏳ Pendente | — |
+| 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #8`) |
+| 5 | Backend | `feat/document-catalog-persistence` | ✅ Concluída | `mvn test` 55/55 offline — PR pendente |
 | 6 | Backend | `feat/document-ingestion-pgvector` | ⏳ Pendente | — |
 | 7 | Backend | `feat/rag-chat-citations` | ⏳ Pendente | — |
 | 8 | Backend | `feat/chat-memory-guardrails` | ⏳ Pendente | — |
@@ -116,6 +116,22 @@
   - Cobertura adicionada em `OpenApiAndCorsIntegrationTest` (6 testes `@SpringBootTest` + `MockMvc`): `/v3/api-docs` público com metadados + `BearerAuth` + `KeycloakOAuth2`, redirect `/swagger-ui.html` → `/swagger-ui/index.html` (`200 OK`), `/v3/api-docs/swagger-config`, preflight `OPTIONS` + `GET` com `Origin: http://localhost:5173` e bloqueio `403` para origem não autorizada.
 - **Observações para o próximo chat:**
   - Na **Entrega #5 (`feat/document-catalog-persistence`)**: adicionar `spring-boot-starter-data-jpa` (e `spring-boot-starter-data-jpa-test` se necessário) alinhado ao schema existente em `V1__init_schema.sql` (`knowledge_documents` já criada na Entrega #2), anotar o novo `DocumentController` com OpenAPI (`@Tag`, `@Operation`, `@ApiResponses`) e lembrar que `GET /api/v1/documents`, `POST /api/v1/documents`, `GET /api/v1/documents/{id}` e `DELETE /api/v1/documents/{id}` devem respeitar `CurrentUserService` (isolamento por departamento) e deduplicação idempotente por `SHA-256`.
+
+### Entrega #5 — `feat/document-catalog-persistence` (`2026-12-09`)
+- **Issue / PR:** Issue da Entrega #5 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - `spring-boot-starter-data-jpa` (e `spring-boot-starter-data-jpa-test` em `test`) adicionados em `backend/pom.xml`, com `spring.jpa.open-in-view=false`, `ddl-auto=validate` e limite multipart (`10MB`/`12MB`) em `application.yml`.
+  - Utilitários compartilhados: `HashUtils` (`SHA-256` hex minúsculo de 64 caracteres), `PageResponse<T>` (`record` imutável) e `InvalidRequestException` tratada no `GlobalExceptionHandler` com RFC 7807 `400 Bad Request` (`errors: { campo: motivo }`).
+  - Domínio de documentos (`dev.policypilot.document`): enums `DocumentDepartment` e `DocumentStatus`, entidade JPA `KnowledgeDocument` (mapeada exatamente para `knowledge_documents` de `V1__init_schema.sql`, com `markIndexed(int)` e `markFailed()`), `DocumentRepository`, DTOs `record` imutáveis (`DocumentDetailResponse`, `DocumentSummaryResponse`, `DocumentUploadResult`), `DocumentService` e `DocumentController` (`/api/v1/documents`).
+  - Regras implementadas: validação de extensão (`.pdf`, `.md`) e tamanho (`<= 10MB`), sanitização de nome de arquivo, autorização por departamento via `CurrentUserService`, deduplicação idempotente por `SHA-256` (`200 OK` + `duplicate: true` no mesmo escopo; `409 Conflict` se o hash pertencer a departamento restrito) e persistência inicial como `PENDING` (`chunkCount = 0`).
+- **Migrations / Endpoints / Telas:**
+  - Nenhuma nova migration (reutiliza `knowledge_documents` da `V1`); expostos `POST /api/v1/documents`, `GET /api/v1/documents`, `GET /api/v1/documents/{id}` e `DELETE /api/v1/documents/{id}` com documentação OpenAPI; atualizados `docs/API_CONTRACT.md` e `backend/requests/policypilot.http`.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **55 testes, 0 falhas, BUILD SUCCESS**, 100% offline.
+  - Cobertura adicionada: `HashUtilsTest` (2 unitários), `DocumentServiceTest` (7 unitários com Mockito) e `DocumentCatalogIntegrationTest` (3 fluxos ponta a ponta com `MockMvc` + Testcontainers `pgvector/pgvector:pg16`, incluindo `hibernate.ddl-auto=validate`).
+- **Observações para o próximo chat:**
+  - Na **Entrega #6 (`feat/document-ingestion-pgvector`)**: integrar `spring-ai-pdf-document-reader`, `spring-ai-tika-document-reader` e `spring-ai-starter-vector-store-pgvector` no pipeline de upload de `DocumentService`, atualizando `KnowledgeDocument` com `markIndexed(chunkCount)` (`status = INDEXED`) ou `markFailed()` e garantindo exclusão em cascata dos vetores no `pgvector` por `metadata.documentId` dentro de `DELETE /api/v1/documents/{id}`.
+  - Reutilizar `PageResponse<T>` e `InvalidRequestException` nas próximas entregas (#7, #8, #9).
 
 ---
 

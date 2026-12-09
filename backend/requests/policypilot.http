@@ -79,3 +79,43 @@ Accept: application/json
 GET {{baseUrl}}/api/v1/audit/ai-usage
 Authorization: Bearer {{access_token}}
 Accept: application/json
+
+### 12. Listar documentos autorizados (Entrega #5)
+GET {{baseUrl}}/api/v1/documents?page=0&size=20
+Authorization: Bearer {{access_token}}
+Accept: application/json
+
+### 13. Cadastrar documento Markdown para RH com deduplicação SHA-256 (Entrega #5)
+POST {{baseUrl}}/api/v1/documents
+Authorization: Bearer {{access_token}}
+Content-Type: multipart/form-data; boundary=PolicyPilotBoundary
+
+--PolicyPilotBoundary
+Content-Disposition: form-data; name="department"
+
+RH
+--PolicyPilotBoundary
+Content-Disposition: form-data; name="title"
+
+Política de Férias e Benefícios
+--PolicyPilotBoundary
+Content-Disposition: form-data; name="file"; filename="rh-politica-ferias-beneficios.md"
+Content-Type: text/markdown
+
+< ../../docs/sample-policies/rh-politica-ferias-beneficios.md
+--PolicyPilotBoundary--
+
+> {%
+  if (response.body && response.body.id) {
+    client.global.set("document_id", response.body.id);
+  }
+%}
+
+### 14. Consultar metadados de um documento por ID (Entrega #5)
+GET {{baseUrl}}/api/v1/documents/{{document_id}}
+Authorization: Bearer {{access_token}}
+Accept: application/json
+
+### 15. Remover documento do catálogo (Entrega #5)
+DELETE {{baseUrl}}/api/v1/documents/{{document_id}}
+Authorization: Bearer {{access_token}}
