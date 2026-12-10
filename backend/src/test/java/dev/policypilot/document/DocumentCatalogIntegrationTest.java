@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,8 +49,12 @@ class DocumentCatalogIntegrationTest {
     @Autowired
     private DocumentRepository documentRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void cleanCatalog() {
+        jdbcTemplate.update("DELETE FROM vector_store");
         documentRepository.deleteAll();
     }
 
@@ -74,8 +79,8 @@ class DocumentCatalogIntegrationTest {
                 .andExpect(jsonPath("$.fileName").value("rh-politica-ferias.md"))
                 .andExpect(jsonPath("$.department").value("RH"))
                 .andExpect(jsonPath("$.sha256Hash").value(org.hamcrest.Matchers.matchesPattern("^[0-9a-f]{64}$")))
-                .andExpect(jsonPath("$.chunkCount").value(0))
-                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.chunkCount", org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.status").value("INDEXED"))
                 .andExpect(jsonPath("$.duplicate").value(false))
                 .andExpect(jsonPath("$.uploadedBy").value("ana.rh@policypilot.local"))
                 .andExpect(jsonPath("$.createdAt").isString())
