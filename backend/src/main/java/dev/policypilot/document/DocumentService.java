@@ -38,14 +38,17 @@ public class DocumentService {
     private static final String DEFAULT_MARKDOWN_CONTENT_TYPE = "text/markdown";
 
     private final DocumentRepository documentRepository;
+    private final DocumentIngestionService documentIngestionService;
     private final CurrentUserService currentUserService;
     private final Clock clock;
 
     public DocumentService(
             DocumentRepository documentRepository,
+            DocumentIngestionService documentIngestionService,
             CurrentUserService currentUserService,
             Clock clock) {
         this.documentRepository = documentRepository;
+        this.documentIngestionService = documentIngestionService;
         this.currentUserService = currentUserService;
         this.clock = clock;
     }
@@ -80,8 +83,11 @@ public class DocumentService {
                 currentUser.email(),
                 Instant.now(clock));
 
-        KnowledgeDocument saved = documentRepository.save(document);
-        return new DocumentUploadResult(DocumentDetailResponse.from(saved, false), true);
+        KnowledgeDocument saved = documentRepository.saveAndFlush(document);
+        int chunkCount = documentIngestionService.ingest(saved, validatedFile.bytes());
+        saved.markIndexed(chunkCount);
+        KnowledgeDocument indexed = documentRepository.save(saved);
+        return new DocumentUploadResult(DocumentDetailResponse.from(indexed, false), true);
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +119,7 @@ public class DocumentService {
     public void delete(UUID id) {
         CurrentUser currentUser = currentUserService.getCurrentUser();
         KnowledgeDocument document = findOwnedOrThrow(id, currentUser);
+        documentIngestionService.deleteVectors(document.getId());
         documentRepository.delete(document);
     }
 

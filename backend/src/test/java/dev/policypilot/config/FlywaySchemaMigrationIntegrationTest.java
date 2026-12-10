@@ -46,10 +46,14 @@ class FlywaySchemaMigrationIntegrationTest {
                 ORDER BY installed_rank
                 """);
 
-        assertThat(history).hasSize(1);
-        assertThat(history.getFirst())
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0))
                 .containsEntry("version", "1")
                 .containsEntry("description", "init schema")
+                .containsEntry("success", true);
+        assertThat(history.get(1))
+                .containsEntry("version", "2")
+                .containsEntry("description", "vector store")
                 .containsEntry("success", true);
     }
 
@@ -78,9 +82,22 @@ class FlywaySchemaMigrationIntegrationTest {
 
         assertThat(tables).contains(
                 "knowledge_documents",
+                "vector_store",
                 "support_tickets",
                 "ticket_comments",
                 "ai_audit_logs");
+
+        String hnswIndexDef = jdbcTemplate.queryForObject("""
+                SELECT indexdef
+                FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND tablename = 'vector_store'
+                  AND indexname = 'idx_vector_store_embedding_hnsw'
+                """, String.class);
+
+        assertThat(hnswIndexDef)
+                .containsIgnoringCase("USING hnsw")
+                .containsIgnoringCase("vector_cosine_ops");
     }
 
     @Test

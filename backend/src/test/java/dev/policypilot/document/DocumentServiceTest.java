@@ -46,6 +46,9 @@ class DocumentServiceTest {
     private DocumentRepository documentRepository;
 
     @Mock
+    private DocumentIngestionService documentIngestionService;
+
+    @Mock
     private CurrentUserService currentUserService;
 
     private DocumentService documentService;
@@ -60,6 +63,7 @@ class DocumentServiceTest {
     void setUp() {
         documentService = new DocumentService(
                 documentRepository,
+                documentIngestionService,
                 currentUserService,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
@@ -75,11 +79,13 @@ class DocumentServiceTest {
                 content);
 
         when(documentRepository.findBySha256Hash(HashUtils.sha256Hex(content))).thenReturn(Optional.empty());
-        when(documentRepository.save(any(KnowledgeDocument.class))).thenAnswer(inv -> {
+        when(documentRepository.saveAndFlush(any(KnowledgeDocument.class))).thenAnswer(inv -> {
             KnowledgeDocument doc = inv.getArgument(0);
             ReflectionTestUtils.setField(doc, "id", UUID.fromString("b19d2b2e-7b21-4a7d-9b34-21f7b0a5e911"));
             return doc;
         });
+        when(documentIngestionService.ingest(any(KnowledgeDocument.class), any(byte[].class))).thenReturn(3);
+        when(documentRepository.save(any(KnowledgeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DocumentUploadResult result = documentService.upload(file, "rh", null);
 
@@ -87,11 +93,12 @@ class DocumentServiceTest {
         assertThat(result.document().duplicate()).isFalse();
         assertThat(result.document().title()).isEqualTo("rh-politica-ferias");
         assertThat(result.document().department()).isEqualTo(DocumentDepartment.RH);
-        assertThat(result.document().status()).isEqualTo(DocumentStatus.PENDING);
-        assertThat(result.document().chunkCount()).isZero();
+        assertThat(result.document().status()).isEqualTo(DocumentStatus.INDEXED);
+        assertThat(result.document().chunkCount()).isEqualTo(3);
         assertThat(result.document().uploadedBy()).isEqualTo("ana.rh@policypilot.local");
         assertThat(result.document().createdAt()).isEqualTo(FIXED_NOW);
         assertThat(result.document().sha256Hash()).hasSize(64);
+        verify(documentIngestionService).ingest(any(KnowledgeDocument.class), any(byte[].class));
     }
 
     @Test
@@ -105,6 +112,12 @@ class DocumentServiceTest {
                 pdfBytes);
 
         when(documentRepository.findBySha256Hash(HashUtils.sha256Hex(pdfBytes))).thenReturn(Optional.empty());
+        when(documentRepository.saveAndFlush(any(KnowledgeDocument.class))).thenAnswer(inv -> {
+            KnowledgeDocument doc = inv.getArgument(0);
+            ReflectionTestUtils.setField(doc, "id", UUID.randomUUID());
+            return doc;
+        });
+        when(documentIngestionService.ingest(any(KnowledgeDocument.class), any(byte[].class))).thenReturn(2);
         when(documentRepository.save(any(KnowledgeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DocumentUploadResult result = documentService.upload(file, "GERAL", "  Código de Conduta  ");
@@ -113,6 +126,8 @@ class DocumentServiceTest {
         assertThat(result.document().fileName()).isEqualTo("codigo-conduta.PDF");
         assertThat(result.document().title()).isEqualTo("Código de Conduta");
         assertThat(result.document().department()).isEqualTo(DocumentDepartment.GERAL);
+        assertThat(result.document().status()).isEqualTo(DocumentStatus.INDEXED);
+        assertThat(result.document().chunkCount()).isEqualTo(2);
     }
 
     @Test
@@ -145,6 +160,7 @@ class DocumentServiceTest {
         assertThat(result.document().title()).isEqualTo("Política Original");
         assertThat(result.document().status()).isEqualTo(DocumentStatus.INDEXED);
         verify(documentRepository, never()).save(any());
+        verify(documentIngestionService, never()).ingest(any(), any());
     }
 
     @Test
@@ -220,7 +236,24 @@ class DocumentServiceTest {
 
         assertThatThrownBy(() -> documentService.delete(tiDocId))
                 .isInstanceOf(DepartmentAccessDeniedException.class);
+        verify(documentIngestionService, never()).deleteVectors(any());
         verify(documentRepository, never()).delete(any());
+    }
+
+    @Test
+    void deletesVectorsAndCatalogEntryWhenAuthorized() {
+        when(currentUserService.getCurrentUser()).thenReturn(rhUser);
+        UUID rhDocId = UUID.randomUUID();
+        KnowledgeDocument rhDoc = new KnowledgeDocument(
+                "RH", "rh.md", "text/markdown", DocumentDepartment.RH, "b".repeat(64),
+                3, DocumentStatus.INDEXED, "ana.rh@policypilot.local", FIXED_NOW);
+        ReflectionTestUtils.setField(rhDoc, "id", rhDocId);
+        when(documentRepository.findById(rhDocId)).thenReturn(Optional.of(rhDoc));
+
+        documentService.delete(rhDocId);
+
+        verify(documentIngestionService).deleteVectors(rhDocId);
+        verify(documentRepository).delete(rhDoc);
     }
 
     @Test
