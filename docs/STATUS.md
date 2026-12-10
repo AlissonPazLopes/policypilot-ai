@@ -6,14 +6,14 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #5 — `feat/document-catalog-persistence` (entidade `KnowledgeDocument`, `DocumentRepository`, `DocumentService`, endpoints `/api/v1/documents`, validação `.pdf`/`.md`/10MB, isolamento por departamento e deduplicação idempotente `SHA-256`).
-- **Branch principal:** `main` (Entregas #1 a #4 mergeadas via PRs #2, #4, #6 e #8; Entrega #5 aguardando PR/merge a partir de `feat/document-catalog-persistence`)
-- **Próxima entrega recomendada:** **#6 — `feat/document-ingestion-pgvector`** *(Contexto: Backend)*
-- **Issue sugerida:** `#6 — feat(rag): parse PDF/Markdown documents, chunk text and store Gemini embeddings in pgvector`
+- **Última etapa concluída:** Entrega #6 — `feat/document-ingestion-pgvector` (pipeline de parsing PDF/Markdown via `PagePdfDocumentReader` + `TikaDocumentReader`, chunking com `TokenTextSplitter`, metadados ricos e vetorização/deleção em cascata no `pgvector` com índice HNSW).
+- **Branch principal:** `main` (Entregas #1 a #5 mergeadas via PRs #2, #4, #6, #8 e #10; Entrega #6 aguardando PR/merge a partir de `feat/document-ingestion-pgvector`)
+- **Próxima entrega recomendada:** **#7 — `feat/rag-chat-citations`** *(Contexto: Backend)*
+- **Issue sugerida:** `#7 — feat(chat): implement department-isolated RAG chat with structured source citations`
 
 ---
 
-## 📋 Quadro de Entregas (5 / 18 concluídas)
+## 📋 Quadro de Entregas (6 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
@@ -21,8 +21,8 @@
 | 2 | Backend/Infra | `chore/docker-pgvector-keycloak` | ✅ Concluída | Mergeada na `main` (`PR #4`) |
 | 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #6`) |
 | 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #8`) |
-| 5 | Backend | `feat/document-catalog-persistence` | ✅ Concluída | `mvn test` 55/55 offline — PR pendente |
-| 6 | Backend | `feat/document-ingestion-pgvector` | ⏳ Pendente | — |
+| 5 | Backend | `feat/document-catalog-persistence` | ✅ Concluída | Mergeada na `main` (`PR #10`) |
+| 6 | Backend | `feat/document-ingestion-pgvector` | ✅ Concluída | `mvn test` 62/62 offline — PR pendente |
 | 7 | Backend | `feat/rag-chat-citations` | ⏳ Pendente | — |
 | 8 | Backend | `feat/chat-memory-guardrails` | ⏳ Pendente | — |
 | 9 | Backend | `feat/support-tickets-domain` | ⏳ Pendente | — |
@@ -132,6 +132,23 @@
 - **Observações para o próximo chat:**
   - Na **Entrega #6 (`feat/document-ingestion-pgvector`)**: integrar `spring-ai-pdf-document-reader`, `spring-ai-tika-document-reader` e `spring-ai-starter-vector-store-pgvector` no pipeline de upload de `DocumentService`, atualizando `KnowledgeDocument` com `markIndexed(chunkCount)` (`status = INDEXED`) ou `markFailed()` e garantindo exclusão em cascata dos vetores no `pgvector` por `metadata.documentId` dentro de `DELETE /api/v1/documents/{id}`.
   - Reutilizar `PageResponse<T>` e `InvalidRequestException` nas próximas entregas (#7, #8, #9).
+
+### Entrega #6 — `feat/document-ingestion-pgvector` (`2026-12-10`)
+- **Issue / PR:** Issue da Entrega #6 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - Starters `spring-ai-starter-vector-store-pgvector`, `spring-ai-pdf-document-reader` e `spring-ai-tika-document-reader` (`Spring AI 2.1.0`) adicionados ao `backend/pom.xml`.
+  - Migration imutável `V2__vector_store.sql` criando a tabela `vector_store` (`id UUID`, `content TEXT`, `metadata JSONB`, `embedding vector(768)`) com índice `HNSW` (`vector_cosine_ops`) e índice `GIN` em `metadata`.
+  - Configuração `spring.ai.vectorstore.pgvector` (`HNSW`, `COSINE_DISTANCE`, `dimensions=768`, `initialize-schema=false`, `schema-validation=true`) em `application.yml` + `IngestionConfig` (`TokenTextSplitter` configurável via `app.ingestion.*`).
+  - `DocumentMetadataKeys` (`documentId`, `documentName`, `title`, `department`, `page`), `DocumentContentExtractor` (`PagePdfDocumentReader` para `.pdf` + `TikaDocumentReader` para `.md`, lançando `InvalidRequestException` em falha de parsing) e `DocumentIngestionService` (chunking, normalização de página `>= 1`, gravação via `VectorStore.add(...)` e deleção via `FilterExpressionBuilder`).
+  - `DocumentService` integrado ao pipeline de ingestão (`saveAndFlush` → `ingest` → `markIndexed(chunkCount)` → `save` com rollback automático em erro) e exclusão em cascata dos vetores em `DELETE /api/v1/documents/{id}`.
+- **Migrations / Endpoints / Telas:**
+  - Migration `V2__vector_store.sql`; comportamento síncrono de indexação e deleção em cascata nos endpoints `/api/v1/documents` atualizado em `docs/API_CONTRACT.md`.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **62 testes, 0 falhas, BUILD SUCCESS**, 100% offline.
+  - Cobertura adicionada/atualizada: `FlywaySchemaMigrationIntegrationTest` (V2 + índice HNSW), `DocumentIngestionServiceTest` (4 unitários com PDF 2 páginas via PDFBox 3 + Markdown Tika + rollback/delete), `DocumentServiceTest` (8 unitários) e `DocumentIngestionPgVectorIntegrationTest` (2 fluxos E2E com `MockMvc` + Testcontainers `pgvector/pgvector:pg16` + `StubEmbeddingModel`, validando gravação, metadados, busca filtrada por departamento, idempotência sem duplicar vetores, deleção em cascata e rollback).
+- **Observações para o próximo chat:**
+  - A tabela `vector_store` está fixada em **768 dimensões** (alinhada ao `StubEmbeddingModel` e ao `text-embedding-004`). Se em produção com a Gemini API real optar por `gemini-embedding-001`, configurar `outputDimensionality` = `768` (ou criar `V3__...` ajustando a coluna).
+  - Na **Entrega #7 (`feat/rag-chat-citations`)**: reutilizar as chaves de `dev.policypilot.document.DocumentMetadataKeys` (`documentId`, `documentName`, `department`, `page`) ao construir o `Filter.Expression` (`department in [...]` derivado exclusivamente do `CurrentUserService`) na busca do `VectorStore` e ao mapear `citations[]`.
 
 ---
 

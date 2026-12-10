@@ -78,8 +78,9 @@ Ingere um arquivo (`PDF` ou `Markdown`) para um departamento autorizado, com ded
   - `department`: `RH` | `TI` | `FINANCEIRO` | `GERAL`
   - `title` *(opcional)*: título amigável do documento
 - **Respostas:**
-  - `201 Created` (novo documento ingerido; na Entrega #5 persiste inicialmente com `status = "PENDING"` e `chunkCount = 0`, passando a `"INDEXED"` após vetorização na Entrega #6)
+  - `201 Created` (novo documento ingerido, segmentado e vetorizado no `pgvector` com `status = "INDEXED"` e `chunkCount` preenchido)
   - `200 OK` (documento idêntico já existente pelo `sha256Hash` em departamento autorizado -> `duplicate: true`)
+  - `400 Bad Request` (extensão diferente de `.pdf`/`.md`, tamanho > `10MB`, departamento inválido, PDF corrompido ou documento sem texto extraível)
   - `409 Conflict` (conteúdo idêntico já cadastrado em departamento sem permissão de acesso, evitando vazamento de metadados)
 
 ```json
