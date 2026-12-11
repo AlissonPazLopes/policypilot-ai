@@ -119,3 +119,40 @@ Accept: application/json
 ### 15. Remover documento do catálogo (Entrega #5)
 DELETE {{baseUrl}}/api/v1/documents/{{document_id}}
 Authorization: Bearer {{access_token}}
+
+### 16. Pergunta ao copiloto RAG (Entrega #7 — conversationId gerado automaticamente)
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "message": "Qual o prazo mínimo para solicitar férias?"
+}
+
+> {%
+  if (response.body && response.body.conversationId) {
+    client.global.set("conversation_id", response.body.conversationId);
+  }
+%}
+
+### 17. Continuação de conversa com conversationId (Entrega #7)
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "conversationId": "{{conversation_id}}",
+  "message": "Posso fracionar minhas férias em quantos períodos?"
+}
+
+### 18. Pergunta com mensagem vazia -> Esperado 400 Bad Request (RFC 7807 ProblemDetail)
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "message": "   "
+}

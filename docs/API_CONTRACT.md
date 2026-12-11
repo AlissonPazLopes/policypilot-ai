@@ -143,7 +143,7 @@ Envia uma pergunta ao copiloto. O departamento permitido é extraído **exclusiv
   "message": "Quantos dias antes preciso solicitar minhas férias e qual o status do chamado PP-1001?"
 }
 ```
-*(Se `conversationId` for `null` ou omitido, o backend gera um novo UUID.)*
+*(Se `conversationId` for `null` ou omitido, o backend gera um novo UUID. O campo `toolsExecuted` retorna `[]` até a Entrega #10, quando o Tool Calling de chamados for acoplado ao chat; caso nenhum trecho autorizado seja recuperado, `grounded` retorna `false` com `citations: []` e resposta segura de fallback.)*
 
 - **Response `200 OK`:**
 ```json

@@ -6,14 +6,14 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #6 — `feat/document-ingestion-pgvector` (pipeline de parsing PDF/Markdown via `PagePdfDocumentReader` + `TikaDocumentReader`, chunking com `TokenTextSplitter`, metadados ricos e vetorização/deleção em cascata no `pgvector` com índice HNSW).
-- **Branch principal:** `main` (Entregas #1 a #5 mergeadas via PRs #2, #4, #6, #8 e #10; Entrega #6 aguardando PR/merge a partir de `feat/document-ingestion-pgvector`)
-- **Próxima entrega recomendada:** **#7 — `feat/rag-chat-citations`** *(Contexto: Backend)*
-- **Issue sugerida:** `#7 — feat(chat): implement department-isolated RAG chat with structured source citations`
+- **Última etapa concluída:** Entrega #7 — `feat/rag-chat-citations` (`POST /api/v1/chat` com Spring AI `ChatClient`, filtro `department in [...]` derivado exclusivamente do JWT no `pgvector`, citações estruturadas `citations[]`, fallback seguro `grounded = false` e `latencyMs`).
+- **Branch principal:** `main` (Entregas #1 a #6 mergeadas via PRs #2, #4, #6, #8, #10 e #12; Entrega #7 aguardando PR/merge a partir de `feat/rag-chat-citations`)
+- **Próxima entrega recomendada:** **#8 — `feat/chat-memory-guardrails`** *(Contexto: Backend)*
+- **Issue sugerida:** `#8 — feat(chat): add JDBC chat memory, similarity threshold fallback and prompt-injection guardrails`
 
 ---
 
-## 📋 Quadro de Entregas (6 / 18 concluídas)
+## 📋 Quadro de Entregas (7 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
@@ -22,8 +22,8 @@
 | 3 | Backend | `feat/security-keycloak-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #6`) |
 | 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #8`) |
 | 5 | Backend | `feat/document-catalog-persistence` | ✅ Concluída | Mergeada na `main` (`PR #10`) |
-| 6 | Backend | `feat/document-ingestion-pgvector` | ✅ Concluída | `mvn test` 62/62 offline — PR pendente |
-| 7 | Backend | `feat/rag-chat-citations` | ⏳ Pendente | — |
+| 6 | Backend | `feat/document-ingestion-pgvector` | ✅ Concluída | Mergeada na `main` (`PR #12`) |
+| 7 | Backend | `feat/rag-chat-citations` | ✅ Concluída | `mvn test` 74/74 offline — PR pendente |
 | 8 | Backend | `feat/chat-memory-guardrails` | ⏳ Pendente | — |
 | 9 | Backend | `feat/support-tickets-domain` | ⏳ Pendente | — |
 | 10 | Backend | `feat/ai-tool-calling-tickets` | ⏳ Pendente | — |
@@ -149,6 +149,23 @@
 - **Observações para o próximo chat:**
   - A tabela `vector_store` está fixada em **768 dimensões** (alinhada ao `StubEmbeddingModel` e ao `text-embedding-004`). Se em produção com a Gemini API real optar por `gemini-embedding-001`, configurar `outputDimensionality` = `768` (ou criar `V3__...` ajustando a coluna).
   - Na **Entrega #7 (`feat/rag-chat-citations`)**: reutilizar as chaves de `dev.policypilot.document.DocumentMetadataKeys` (`documentId`, `documentName`, `department`, `page`) ao construir o `Filter.Expression` (`department in [...]` derivado exclusivamente do `CurrentUserService`) na busca do `VectorStore` e ao mapear `citations[]`.
+
+### Entrega #7 — `feat/rag-chat-citations` (`2026-12-11`)
+- **Issue / PR:** Issue da Entrega #7 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - `RagProperties` (`app.rag.top-k=5`, `similarity-threshold=0.0`, `max-excerpt-length=280`) e `ChatConfig` expondo o bean `ChatClient` (`ragChatClient`) com prompt de sistema endurecido em português.
+  - DTOs imutáveis (`record`) em `dev.policypilot.chat`: `ChatRequest` (com Bean Validation em `message`, sem campos de departamento/usuário), `ChatResponse`, `CitationResponse` e `ToolExecutionResponse`.
+  - `RagDepartmentFilterBuilder` construindo `Filter.Expression` (`department in [...]`) exclusivamente a partir de `CurrentUser.allowedDepartments()` (derivado do JWT).
+  - `RagPromptBuilder` (contexto delimitado por `<context>...</context>` e `<question>...</question>`) e `CitationMapper` (normalização de trecho, página `>= 1` e score `[0.0, 1.0]`).
+  - `RagCopilotService` e `ChatController` (`POST /api/v1/chat`) com geração automática de `UUID` quando `conversationId` é omitido, fallback seguro `grounded = false` quando nenhum trecho autorizado é recuperado e medição de `latencyMs`.
+- **Migrations / Endpoints / Telas:**
+  - Nenhuma nova migration; exposto `POST /api/v1/chat` com anotações OpenAPI (`200`, `400`, `401`); atualizados `docs/API_CONTRACT.md` e `backend/requests/policypilot.http`.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → **74 testes, 0 falhas, 0 erros, BUILD SUCCESS**, 100% offline.
+  - Cobertura adicionada (12 testes): `RagDepartmentFilterAndCitationTest` (5 unitários), `RagCopilotServiceTest` (2 unitários com Mockito validando filtro JWT, prompt e fallback sem chamar `ChatModel`) e `RagChatIntegrationTest` (5 fluxos E2E com `MockMvc` + Testcontainers `pgvector/pgvector:pg16` + stubs offline comprovando que usuário `RH` não recupera documentos de `TI`/`FINANCEIRO`, inclusive sob tentativa de spoofing no JSON).
+- **Observações para o próximo chat:**
+  - Na **Entrega #8 (`feat/chat-memory-guardrails`)**: criar migration `V3` para o repositório JDBC do `ChatMemory` (`JdbcChatMemoryRepository`), integrar `MessageChatMemoryAdvisor` ao `ragChatClient`, adicionar `GET /api/v1/chat/conversations` e `GET /api/v1/chat/conversations/{id}/messages`, além do guardrail de `similarityThreshold` e sanitização adicional contra *prompt injection*.
+  - `app.rag.similarity-threshold` foi mantido em `0.0` na Entrega #7 para compatibilidade direta com os vetores de histograma de bytes do `StubEmbeddingModel` offline; ao introduzir threshold maior na Entrega #8, calibrar o perfil `test` ou stubs de embedding adequadamente.
 
 ---
 
