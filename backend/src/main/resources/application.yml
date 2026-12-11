@@ -92,6 +92,10 @@ app:
     min-chunk-length-to-embed: 5
     max-num-chunks: 10000
     keep-separator: true
+  rag:
+    top-k: ${RAG_TOP_K:5}
+    similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.0}
+    max-excerpt-length: 280
 
 springdoc:
   api-docs:
