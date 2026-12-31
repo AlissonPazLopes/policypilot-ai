@@ -38,7 +38,7 @@ public class RagPromptBuilder {
                         .append(" | p. ")
                         .append(page)
                         .append("]\n")
-                        .append(doc.getText().trim())
+                        .append(PromptInjectionGuard.sanitizeContextText(doc.getText()))
                         .append("\n\n");
             }
         }
