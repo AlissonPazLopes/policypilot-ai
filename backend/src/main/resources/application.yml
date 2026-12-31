@@ -57,6 +57,11 @@ spring:
         dimensions: 768
         initialize-schema: false
         schema-validation: true
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: never
 
 server:
   port: ${BACKEND_PORT:8080}
@@ -94,8 +99,9 @@ app:
     keep-separator: true
   rag:
     top-k: ${RAG_TOP_K:5}
-    similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.0}
+    similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.68}
     max-excerpt-length: 280
+    memory-max-messages: ${RAG_MEMORY_MAX_MESSAGES:20}
 
 springdoc:
   api-docs:

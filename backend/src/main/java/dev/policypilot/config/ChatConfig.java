@@ -1,12 +1,16 @@
 package dev.policypilot.config;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.ChatMemoryRepository;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configuração do {@link ChatClient} usado pelo copiloto RAG com prompt de sistema endurecido.
+ * Configuração do {@link ChatClient} e da memória de conversa ({@link ChatMemory})
+ * do copiloto RAG com prompt de sistema endurecido.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RagProperties.class)
@@ -26,6 +30,14 @@ public class ChatConfig {
     public ChatClient ragChatClient(ChatClient.Builder builder) {
         return builder
                 .defaultSystem(DEFAULT_SYSTEM_PROMPT)
+                .build();
+    }
+
+    @Bean
+    public ChatMemory chatMemory(ChatMemoryRepository chatMemoryRepository, RagProperties ragProperties) {
+        return MessageWindowChatMemory.builder()
+                .chatMemoryRepository(chatMemoryRepository)
+                .maxMessages(ragProperties.memoryMaxMessages())
                 .build();
     }
 }
