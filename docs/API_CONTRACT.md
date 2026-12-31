@@ -143,7 +143,7 @@ Envia uma pergunta ao copiloto. O departamento permitido é extraído **exclusiv
   "message": "Quantos dias antes preciso solicitar minhas férias e qual o status do chamado PP-1001?"
 }
 ```
-*(Se `conversationId` for `null` ou omitido, o backend gera um novo UUID. O campo `toolsExecuted` retorna `[]` até a Entrega #10, quando o Tool Calling de chamados for acoplado ao chat; caso nenhum trecho autorizado seja recuperado, `grounded` retorna `false` com `citations: []` e resposta segura de fallback.)*
+*(Se `conversationId` for `null` ou omitido, o backend gera um novo UUID. O campo `toolsExecuted` retorna `[]` até a Entrega #10, quando o Tool Calling de chamados for acoplado ao chat. A busca aplica o limiar `app.rag.similarity-threshold` — padrão `0.68` — e um guardrail contra *prompt injection*; em ambos os casos de bloqueio ou ausência de evidência confiável, `grounded` retorna `false` com `citations: []` e resposta segura de fallback. Se `conversationId` pertencer a outro usuário, retorna `403 Forbidden` em RFC 7807.)*
 
 - **Response `200 OK`:**
 ```json
@@ -172,10 +172,39 @@ Envia uma pergunta ao copiloto. O departamento permitido é extraído **exclusiv
 ```
 
 ### `GET /api/v1/chat/conversations`
-Lista os resumos das conversas do usuário autenticado (`200 OK`).
+Lista os resumos das conversas pertencentes exclusivamente ao usuário autenticado, ordenados por `updatedAt` decrescente (`200 OK`, `401`).
+
+- **Response `200 OK`:**
+```json
+[
+  {
+    "id": "9f8c7b6a-1234-4abc-9def-001122334455",
+    "title": "Qual o prazo mínimo para solicitar férias?",
+    "messageCount": 4,
+    "createdAt": "2026-12-31T17:30:00Z",
+    "updatedAt": "2026-12-31T17:31:15Z"
+  }
+]
+```
 
 ### `GET /api/v1/chat/conversations/{id}/messages`
-Retorna as mensagens persistidas via JDBC Chat Memory para a conversa (`200 OK`).
+Retorna as mensagens persistidas via JDBC Chat Memory (`spring_ai_chat_memory`) em ordem cronológica para uma conversa do usuário autenticado (`200 OK`, `401`, `403 Forbidden` se pertencer a outro usuário, `404 Not Found` se inexistente).
+
+- **Response `200 OK`:**
+```json
+[
+  {
+    "role": "USER",
+    "content": "Qual o prazo mínimo para solicitar férias?",
+    "timestamp": "2026-12-31T17:30:00Z"
+  },
+  {
+    "role": "ASSISTANT",
+    "content": "De acordo com a Política de Férias (RH), a solicitação deve ser feita com pelo menos 30 dias de antecedência.",
+    "timestamp": "2026-12-31T17:30:01Z"
+  }
+]
+```
 
 ---
 
