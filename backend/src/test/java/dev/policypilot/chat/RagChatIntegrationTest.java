@@ -58,6 +58,8 @@ class RagChatIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
+        jdbcTemplate.update("DELETE FROM spring_ai_chat_memory");
+        jdbcTemplate.update("DELETE FROM chat_conversations");
         jdbcTemplate.update("DELETE FROM vector_store");
         documentRepository.deleteAll();
     }

@@ -46,7 +46,7 @@ class FlywaySchemaMigrationIntegrationTest {
                 ORDER BY installed_rank
                 """);
 
-        assertThat(history).hasSize(2);
+        assertThat(history).hasSize(3);
         assertThat(history.get(0))
                 .containsEntry("version", "1")
                 .containsEntry("description", "init schema")
@@ -54,6 +54,10 @@ class FlywaySchemaMigrationIntegrationTest {
         assertThat(history.get(1))
                 .containsEntry("version", "2")
                 .containsEntry("description", "vector store")
+                .containsEntry("success", true);
+        assertThat(history.get(2))
+                .containsEntry("version", "3")
+                .containsEntry("description", "chat memory")
                 .containsEntry("success", true);
     }
 
@@ -83,6 +87,8 @@ class FlywaySchemaMigrationIntegrationTest {
         assertThat(tables).contains(
                 "knowledge_documents",
                 "vector_store",
+                "spring_ai_chat_memory",
+                "chat_conversations",
                 "support_tickets",
                 "ticket_comments",
                 "ai_audit_logs");

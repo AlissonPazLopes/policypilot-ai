@@ -6,14 +6,14 @@
 
 ## 🟢 Estado Atual
 
-- **Última etapa concluída:** Entrega #7 — `feat/rag-chat-citations` (`POST /api/v1/chat` com Spring AI `ChatClient`, filtro `department in [...]` derivado exclusivamente do JWT no `pgvector`, citações estruturadas `citations[]`, fallback seguro `grounded = false` e `latencyMs`).
-- **Branch principal:** `main` (Entregas #1 a #6 mergeadas via PRs #2, #4, #6, #8, #10 e #12; Entrega #7 aguardando PR/merge a partir de `feat/rag-chat-citations`)
-- **Próxima entrega recomendada:** **#8 — `feat/chat-memory-guardrails`** *(Contexto: Backend)*
-- **Issue sugerida:** `#8 — feat(chat): add JDBC chat memory, similarity threshold fallback and prompt-injection guardrails`
+- **Última etapa concluída:** Entrega #8 — `feat/chat-memory-guardrails` (memória multi-turno em PostgreSQL via JDBC Chat Memory + migration `V3__chat_memory.sql`, posse de conversa isolada por usuário, endpoints `GET /api/v1/chat/conversations` e `/{id}/messages`, fallback por `similarity-threshold: 0.68` e `PromptInjectionGuard`).
+- **Branch principal:** `main` (Entregas #1 a #7 mergeadas via PRs #2, #4, #6, #8, #10, #12 e #14; Entrega #8 aguardando PR/merge a partir de `feat/chat-memory-guardrails`)
+- **Próxima entrega recomendada:** **#9 — `feat/support-tickets-domain`** *(Contexto: Backend)*
+- **Issue sugerida:** `#9 — feat(tickets): implement SupportTicket domain, state machine and REST endpoints`
 
 ---
 
-## 📋 Quadro de Entregas (7 / 18 concluídas)
+## 📋 Quadro de Entregas (8 / 18 concluídas)
 
 | # | Contexto | Branch Semântica | Status | PR / Observações |
 |---|---|---|---|---|
@@ -23,8 +23,8 @@
 | 4 | Backend | `feat/openapi-swagger-oauth2` | ✅ Concluída | Mergeada na `main` (`PR #8`) |
 | 5 | Backend | `feat/document-catalog-persistence` | ✅ Concluída | Mergeada na `main` (`PR #10`) |
 | 6 | Backend | `feat/document-ingestion-pgvector` | ✅ Concluída | Mergeada na `main` (`PR #12`) |
-| 7 | Backend | `feat/rag-chat-citations` | ✅ Concluída | `mvn test` 74/74 offline — PR pendente |
-| 8 | Backend | `feat/chat-memory-guardrails` | ⏳ Pendente | — |
+| 7 | Backend | `feat/rag-chat-citations` | ✅ Concluída | Mergeada na `main` (`PR #14`) |
+| 8 | Backend | `feat/chat-memory-guardrails` | ✅ Concluída | `mvn test` 93/93 offline — PR pendente |
 | 9 | Backend | `feat/support-tickets-domain` | ⏳ Pendente | — |
 | 10 | Backend | `feat/ai-tool-calling-tickets` | ⏳ Pendente | — |
 | 11 | Backend | `feat/mcp-server-integration` | ⏳ Pendente | — |
@@ -166,6 +166,24 @@
 - **Observações para o próximo chat:**
   - Na **Entrega #8 (`feat/chat-memory-guardrails`)**: criar migration `V3` para o repositório JDBC do `ChatMemory` (`JdbcChatMemoryRepository`), integrar `MessageChatMemoryAdvisor` ao `ragChatClient`, adicionar `GET /api/v1/chat/conversations` e `GET /api/v1/chat/conversations/{id}/messages`, além do guardrail de `similarityThreshold` e sanitização adicional contra *prompt injection*.
   - `app.rag.similarity-threshold` foi mantido em `0.0` na Entrega #7 para compatibilidade direta com os vetores de histograma de bytes do `StubEmbeddingModel` offline; ao introduzir threshold maior na Entrega #8, calibrar o perfil `test` ou stubs de embedding adequadamente.
+
+### Entrega #8 — `feat/chat-memory-guardrails` (`2026-12-31`)
+- **Issue / PR:** Issue da Entrega #8 / PR a abrir (`Closes #<numero-da-issue>`)
+- **O que foi entregue:**
+  - Starter `spring-ai-starter-model-chat-memory-repository-jdbc` (`Spring AI 2.1.0`) adicionado ao `backend/pom.xml`, `spring.ai.chat.memory.repository.jdbc.initialize-schema: never`, `app.rag.similarity-threshold: 0.68`, `app.rag.memory-max-messages: 20` em `application.yml`, `RagProperties` (com `@ConstructorBinding` no construtor canônico) e bean `ChatMemory` (`MessageWindowChatMemory`) em `ChatConfig`.
+  - Migration imutável `V3__chat_memory.sql` criando `spring_ai_chat_memory` (schema oficial Spring AI `2.1.0` com `sequence_id`) e `chat_conversations` para controle de posse/listagem por usuário.
+  - Entidade `ChatConversation`, `ChatConversationRepository`, DTOs `ConversationSummaryResponse` e `ConversationMessageResponse`, e serviço `ChatConversationService` garantindo isolamento estrito por `userId` (`403 Forbidden` ao tentar acessar/sequestrar conversa de outro usuário; `404` se inexistente).
+  - `PromptInjectionGuard` (bloqueando padrões PT/EN de override, exfiltração de prompt, jailbreak e *delimiter smuggling*) + sanitização de tags XML (`<context>`, `<system>`, `<question>`) no `RagPromptBuilder`.
+  - `RagCopilotService` atualizado com validação de posse, bloqueio de *prompt injection* sem tocar `VectorStore`/`ChatClient`/`ChatMemory`, filtro pós-busca por `similarity-threshold`, histórico multi-turno injetado no prompt e gravação limpa dos turnos `USER`/`ASSISTANT`.
+  - `ChatController` expondo `GET /api/v1/chat/conversations` e `GET /api/v1/chat/conversations/{id}/messages` documentados via OpenAPI.
+- **Migrations / Endpoints / Telas:**
+  - Migration `V3__chat_memory.sql`; novos endpoints `GET /api/v1/chat/conversations` e `GET /api/v1/chat/conversations/{id}/messages`; atualizados `docs/API_CONTRACT.md` e `backend/requests/policypilot.http`.
+- **Testes executados:**
+  - `cd backend && mvn -B -ntp clean test` → 92/93 na primeira execução após `@ConstructorBinding` (única falha foi asserção `resource-not-found` no 404 do novo teste); após ajuste, `mvn -B -ntp test -Dtest=ChatMemoryAndGuardrailsIntegrationTest` → **4/4 verdes** (total **93 testes, 0 falhas, 0 erros, BUILD SUCCESS**, 100% offline).
+  - Cobertura adicionada/atualizada (19 testes novos): `PromptInjectionGuardTest` (11 parametrizados/unitários), `RagCopilotServiceTest` (6 unitários: memória multi-turno, threshold fallback, bloqueio de injection e posse `403`), `FlywaySchemaMigrationIntegrationTest` (`V3__chat_memory.sql`) e `ChatMemoryAndGuardrailsIntegrationTest` (4 fluxos E2E com `MockMvc` + Testcontainers `pgvector/pgvector:pg16`).
+- **Observações para o próximo chat:**
+  - Na **Entrega #9 (`feat/support-tickets-domain`)**: reutilizar as tabelas `support_tickets` e `ticket_comments` e a sequence `support_ticket_protocol_seq` já criadas em `V1__init_schema.sql` (sem alterar `V1`/`V2`/`V3`).
+  - As classes `ChatMemory`, `ChatMemoryRepository`, `MessageWindowChatMemory` e `JdbcChatMemoryRepository` seguem funcionais no Spring AI `2.1.0`, mas emitem aviso de *deprecation* indicando migração futura para `SessionMemory` no Spring AI `3.0.0`.
 
 ---
 
